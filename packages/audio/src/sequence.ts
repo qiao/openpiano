@@ -29,7 +29,11 @@ function dbToLinear(db: number): number {
   return 10 ** (db / 20)
 }
 
-function noteSound(note: Note, release: number, repeated: boolean): Sound {
+function noteSound(
+  note: Pick<Note, 'pitch' | 'time' | 'velocity'>,
+  release: number,
+  repeated: boolean,
+): Sound {
   const { pitch, time, velocity } = note
   const cal = keys[pitch - 21]
   const midiVel = Math.max(1, Math.min(127, Math.round(velocity * 127)))
@@ -46,6 +50,11 @@ function noteSound(note: Note, release: number, repeated: boolean): Sound {
     release,
     decay,
   }
+}
+
+/** A computer key has no velocity sensor. Its damper is controlled by key-up. */
+export function keySound(pitch: number) {
+  return noteSound({ pitch, time: 0, velocity: 0.68 }, Infinity, false)
 }
 
 function resonanceSound(note: Note, releaseTime: number): Sound | undefined {

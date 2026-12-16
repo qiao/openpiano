@@ -75,6 +75,15 @@ pnpm dev
 
 Open the local URL Vite prints. OpenPiano loads a familiar piece (such as _Für Elise_ or _Clair de lune_) without autoplaying; press **Space** or click **Play** to begin, or drag any `.mid`, `.midi`, or `.kar` file anywhere onto the window.
 
+### Play live
+
+Select **Live keys** to pause the current piece. Click or touch the piano keys, or use the two letter rows on your keyboard. Hold multiple keys for chords. The hands, keys and hammers follow your playing.
+
+- `A S D F G H J K L` play the white keys from A2 to B3.
+- `Q W E R T Y U I O P` continue from middle C to E5. Try `Q + E + T` for C major.
+
+Choose **Overhead** to see all 88 keys. Select **Back to player** or press **Esc** to return to the paused piece.
+
 ### Keyboard Shortcuts
 
 | Key              | Action                                                                                      |

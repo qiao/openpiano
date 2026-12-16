@@ -1,5 +1,6 @@
 import { labels } from '@openpiano/motion'
 import type { View } from '@openpiano/motion'
+import { formatPitch } from '@openpiano/score'
 import type { PlayerController } from '../app/player'
 import type { Chrome } from './chrome'
 import { button, el, input } from './dom'
@@ -14,9 +15,74 @@ export interface ShortcutDeps {
 
 /** Bind keyboard shortcuts for playback, navigation, camera switching, and display modes. */
 export function bindShortcuts({ player, chrome, library, closePopovers }: ShortcutDeps) {
+  const keys = new Map<string, number>()
+  for (const [letters, pitches] of [
+    ['qwertyuiop', [60, 62, 64, 65, 67, 69, 71, 72, 74, 76]],
+    ['asdfghjkl', [45, 47, 48, 50, 52, 53, 55, 57, 59]],
+  ] as const) {
+    const row = document.createElement('div')
+    pitches.forEach((pitch, i) => {
+      keys.set(letters[i], pitch)
+      const key = document.createElement('kbd')
+      key.dataset.pitch = String(pitch)
+      const note = document.createElement('small')
+      note.textContent = formatPitch(pitch)
+      key.append(letters[i].toUpperCase(), note)
+      row.append(key)
+    })
+    el('keyGuide').append(row)
+  }
+  button('live').onclick = () => {
+    closePopovers()
+    if (player.live) player.leaveLive()
+    else void player.enterLive()
+  }
+  for (const surface of [player.canvas, el('keyGuide')]) {
+    surface.addEventListener('pointerdown', (e) => {
+      if (!player.live || e.button !== 0) return
+      const key = e.target instanceof Element ? e.target.closest('kbd') : null
+      const pitch = key ? Number(key.dataset.pitch) : player.stage?.keyAt(e.clientX, e.clientY)
+      if (pitch === undefined) return
+      e.preventDefault()
+      surface.setPointerCapture(e.pointerId)
+      player.press(e.pointerId, pitch)
+    })
+    // Implicit release on pointer-up or cancellation also covers dragging off the piano.
+    surface.addEventListener('lostpointercapture', (e) => player.release(e.pointerId))
+  }
+  document.addEventListener('keyup', (e) => player.release(e.key.toLowerCase()))
+  window.addEventListener('blur', () => player.release())
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) player.release()
+  })
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || document.querySelector('dialog[open]')) return
+    if (
+      e.metaKey ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.isComposing ||
+      document.querySelector('dialog[open]')
+    )
+      return
     chrome.show()
+    if (player.live) {
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('textarea,select,input:not([type=range]),[contenteditable]')
+      )
+        return
+      const pitch = keys.get(e.key.toLowerCase())
+      if (pitch !== undefined) {
+        e.preventDefault()
+        if (!e.repeat) player.press(e.key.toLowerCase(), pitch)
+        return
+      }
+      if (e.key === 'Escape' && el('cameras').hidden) {
+        player.leaveLive()
+        return
+      }
+      if (!['c', 'm', 'escape'].includes(e.key.toLowerCase())) return
+    }
     if (e.target instanceof HTMLInputElement && e.key !== ' ') return
     if (
       e.target instanceof HTMLButtonElement &&

@@ -383,6 +383,15 @@
           >
             <span class="agent-dot" aria-hidden="true"></span><span>Agent</span>
           </button>
+          <button
+            class="pill"
+            id="live"
+            aria-label="Live keys"
+            title="Play live with the piano or keyboard"
+            disabled
+          >
+            <i data-lucide="keyboard"></i><span>Live keys</span>
+          </button>
           <button class="pill" id="open" aria-label="Open MIDI" title="Open a MIDI file">
             <i data-lucide="upload"></i><span>Open MIDI</span>
           </button>
@@ -452,6 +461,8 @@
           <time id="total">0:00</time>
         </div>
         <div class="controls">
+          <div id="keyGuide" aria-label="Computer keyboard notes" hidden></div>
+          <output id="liveNotes" hidden></output>
           <div class="deck">
             <div class="playback">
               <button id="previous" aria-label="Previous piece" title="Previous piece (P)">

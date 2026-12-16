@@ -23,6 +23,7 @@ export async function layouts(page) {
       const box = (q) => document.querySelector(q).getBoundingClientRect()
       const buttons = [
         '.identity',
+        '#live',
         '#open',
         '#export',
         '#about',

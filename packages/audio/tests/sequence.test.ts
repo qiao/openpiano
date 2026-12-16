@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Note, Score } from '@openpiano/score'
-import { sequence } from '../src/sequence'
+import { keySound, sequence } from '../src/sequence'
 
 function note(time: number, pitch: number, velocity = 0.6, channel = 0): Note {
   return { id: time, track: 1, time, pitch, duration: 0.3, velocity, channel }
@@ -11,6 +11,15 @@ function note(time: number, pitch: number, velocity = 0.6, channel = 0): Note {
 function score(notes: Note[]): Score {
   return { title: 'Test', duration: 5, notes, pedals: [] }
 }
+
+test('Live keys use the same calibrated attacks as a score and wait for key-up', () => {
+  const keys = Array.from({ length: 88 }, (_, i) => keySound(i + 21))
+  assert.equal(new Set(keys.map((key) => key.sample)).size, 30)
+  for (const [i, key] of keys.entries()) {
+    const [attack] = sequence(score([note(0, i + 21, 0.68)]))
+    assert.deepEqual(key, { ...attack, release: Infinity })
+  }
+})
 
 test('Pedal holds strings past the key lift on its own channel', () => {
   const music = score([note(0, 60), note(0, 63, 0.6, 1)])

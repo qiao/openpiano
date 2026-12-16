@@ -1,7 +1,7 @@
 import type { Score } from '@openpiano/score'
 import { Bank } from './bank'
 import { Instrument } from './instrument'
-import { sequence, type Sound } from './sequence'
+import { keySound, sequence, type Sound } from './sequence'
 import { PlaybackSession } from './session'
 
 export interface RenderOptions {
@@ -59,6 +59,7 @@ export class Piano {
   private performance?: Performance
   private context?: AudioContext
   private playback?: Playback
+  private keyboard?: { bank: Bank; instrument: Instrument }
   private position = 0
   private rate = 1
   private level = 0.85
@@ -103,6 +104,31 @@ export class Piano {
     await this.current().bank.prepareRange(fromSeconds, lookaheadSeconds)
   }
 
+  /** One velocity layer covers all 88 clickable keys with 30 distinct recordings. */
+  prepareKeys() {
+    this.unlock()
+    const bank = new Bank(
+      Array.from({ length: 88 }, (_, i) => keySound(i + 21)),
+      this.performance?.bank,
+    )
+    this.keyboard = { bank, instrument: new Instrument(this.context!, bank, this.level, true) }
+    return bank.prepare()
+  }
+
+  closeKeys() {
+    this.keyboard?.bank.cancel()
+    this.keyboard?.instrument.stop()
+    this.keyboard = undefined
+    this.session.deactivate()
+  }
+
+  pressKey(pitch: number) {
+    const keyboard = this.keyboard
+    if (!keyboard) throw new Error('Prepare the keyboard first.')
+    this.unlock()
+    return keyboard.instrument.press(keySound(pitch))
+  }
+
   get time() {
     const run = this.playback
     if (run) {
@@ -128,6 +154,7 @@ export class Piano {
   set volume(value: number) {
     this.level = clamp(value, 0, 1)
     this.playback?.instrument.setVolume(this.level)
+    this.keyboard?.instrument.setVolume(this.level)
   }
 
   get speed() {
@@ -300,6 +327,7 @@ export class Piano {
 
   dispose() {
     this.pause()
+    this.closeKeys()
     if (this.visibilityBound && typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       this.visibilityBound = false

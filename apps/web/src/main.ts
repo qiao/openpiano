@@ -5,6 +5,7 @@ import {
   FileMusic,
   Hand,
   Info,
+  Keyboard,
   Maximize,
   Minimize,
   Pause,
@@ -48,6 +49,7 @@ const closeCameras = bindPopover('camera', 'cameras')
 const chrome = createChrome(
   () => player?.resize(),
   () => {
+    player?.leaveLive()
     library.close()
     closeSpeeds()
   },
@@ -197,6 +199,7 @@ createIcons({
     ChevronsUpDown,
     FileMusic,
     Info,
+    Keyboard,
     Search,
     X,
     Clapperboard,
