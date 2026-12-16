@@ -42,6 +42,7 @@ export class PlayerController {
   private scoreComposer = ''
   private currentView: View
   private handsVisible = true
+  private rollVisible = false
   private isPlaying = false
   private isRendering = false
   private isLoading = false
@@ -90,6 +91,7 @@ export class PlayerController {
       .then((stage) => {
         this.stageInstance = stage
         stage.showHands(this.handsVisible)
+        stage.showRoll(this.rollVisible)
         this.resize()
       })
       .catch(() => {
@@ -138,9 +140,16 @@ export class PlayerController {
     if (!active) this.resize()
   }
 
-  setView(view: View) {
+  toggleRoll() {
+    this.setView('intimate', !this.rollVisible)
+  }
+
+  setView(view: View, roll = false) {
     if (this.isRendering) return
     this.currentView = view
+    this.rollVisible = view === 'intimate' && roll
+    this.stageInstance?.showRoll(this.rollVisible)
+    this.chrome.setRoll(this.rollVisible)
     this.chrome.setCamera(view)
     this.onViewChange?.(view)
     this.draw()

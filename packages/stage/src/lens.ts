@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  type CanvasTexture,
   HalfFloatType,
   LinearFilter,
   Mesh,
@@ -40,6 +41,7 @@ export interface Exposure {
 }
 
 export interface Lens {
+  setRoll(overlay: CanvasTexture | null): void
   setOptics(optics: Optics): void
   size(width: number, height: number): void
   /** Develop the film buffer and draw it on the canvas. */
@@ -152,7 +154,8 @@ void main(){
 // Add the glow, the lit air and the dust, then grade the frame as film.
 const printShader = /* glsl */ `
 varying vec2 v;
-uniform sampler2D uColor, uGlow;
+uniform sampler2D uColor, uGlow, uRoll;
+uniform bool uShowRoll;
 uniform vec2 uSun, uAim;
 uniform float uHaze, uFocus, uBlur, uTime, uSeed, uWeight;
 float random(vec2 p){
@@ -242,6 +245,10 @@ void main(){
   color+=vec3(.004,.008,.011)*exp(-lum*6.);
   float grain=random(gl_FragCoord.xy+uSeed)-.5;
   color+=grain*(.010+.022*min(1.,sqrt(lum)*1.6));
+  if(uShowRoll){
+    vec4 overlay=texture2D(uRoll,v);
+    color=mix(color,overlay.rgb,overlay.a);
+  }
   gl_FragColor=vec4(color,uWeight);
 }
 `
@@ -305,6 +312,8 @@ export function createLens(renderer: WebGLRenderer, mobile = false): Lens {
     {
       uColor: { value: sharp.texture },
       uGlow: { value: steps[0].texture },
+      uRoll: { value: null as CanvasTexture | null },
+      uShowRoll: { value: false },
       uSun: { value: new Vector2(-0.3, 1.6) },
       uAim: { value: new Vector2(0.3, 0.6) },
       uHaze: { value: 0 },
@@ -333,6 +342,10 @@ export function createLens(renderer: WebGLRenderer, mobile = false): Lens {
     renderer.autoClear = true
   }
   return {
+    setRoll(overlay) {
+      print.uniforms.uRoll.value = overlay
+      print.uniforms.uShowRoll.value = overlay !== null
+    },
     setOptics(optics) {
       focus.uniforms.uBlur.value = optics.blur
       print.uniforms.uSun.value.set(...optics.sun)

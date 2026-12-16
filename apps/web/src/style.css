@@ -236,6 +236,11 @@ svg {
   object-position: 50% 56%;
   user-select: none;
 }
+.roll-visible:not(.cinema) #scene {
+  width: min(112vw, calc(100dvh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
 /* Cinematic frame: a 21:9 band across the window. The top and the bottom of the picture are hidden. */
 .cinema #scene {
   width: min(100vw, calc(100dvh * 21 / 9));
@@ -598,6 +603,9 @@ time {
 }
 .chip[aria-pressed='true'] {
   color: var(--amber);
+}
+#roll {
+  padding-inline: 9px;
 }
 #speed {
   min-width: 50px;
@@ -1633,9 +1641,19 @@ progress::-moz-progress-bar {
     border-color: transparent;
   }
 }
-@container bar (max-width: 580px) {
+@container bar (max-width: 660px) {
   #frame {
     display: none;
+  }
+}
+@container bar (max-width: 580px) {
+  .tool-sep,
+  .sound #volume {
+    display: none;
+  }
+  .tools,
+  .tool-group {
+    gap: 3px;
   }
 }
 @media (max-width: 760px) {
@@ -1962,7 +1980,7 @@ progress::-moz-progress-bar {
   }
 }
 /* A narrow phone has no space for the frame button. */
-@media (orientation: portrait) and (max-width: 380px) and (min-height: 541px) {
+@media (orientation: portrait) and (max-width: 430px) and (min-height: 541px) {
   #player .tools {
     gap: 2px;
   }

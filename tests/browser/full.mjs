@@ -8,6 +8,7 @@ const controls = [
   '.timeline',
   '#speed',
   '#camera',
+  '#roll',
   '#hands',
 ].concat(['#mute', '#frame', '#full', '#open', '#export', '#about', '.identity'])
 const sizes = [

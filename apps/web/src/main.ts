@@ -8,6 +8,7 @@ import {
   Maximize,
   Minimize,
   Pause,
+  Piano,
   Play,
   Search,
   SkipBack,
@@ -169,6 +170,7 @@ document.addEventListener('fullscreenchange', () =>
 button('frame').onclick = () => chrome.setCinemaFrame(!chrome.isCinemaFrame)
 chrome.setCinemaFrame(false)
 button('hands').onclick = () => player.setHandsShown(!player.handsShown)
+button('roll').onclick = () => player.toggleRoll()
 
 const movieDialog = bindExportDialog(player, chrome)
 bindFileDrop({ player, chrome, detailsDialog, movieDialog })
@@ -190,6 +192,7 @@ createIcons({
     SkipForward,
     Play,
     Pause,
+    Piano,
     Volume2,
     VolumeX,
     Maximize,

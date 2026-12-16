@@ -1,4 +1,6 @@
-export { Action, ease, prepare, pulse } from './action'
+export { Action, after, ease, prepare, pulse } from './action'
+export type { Strike } from './action'
+export { default as keys } from './data/keys.json'
 export { clonePoseSnapshot, createPoseSnapshot, HandPose, Performer } from './performer'
 export type { PoseSnapshot } from './performer'
 export { Director, labels } from './director'
