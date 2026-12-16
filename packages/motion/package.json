@@ -14,7 +14,7 @@
     "./views.json": "./src/data/views.json"
   },
   "scripts": {
-    "test": "node --import tsx --test 'tests/**/*.test.ts'"
+    "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@openpiano/score": "workspace:*",
