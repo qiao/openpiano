@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node --import tsx src/cli.ts",
     "start:http": "node --import tsx src/cli.ts --transport http",
-    "test": "node --import tsx --test 'tests/**/*.test.ts'"
+    "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
