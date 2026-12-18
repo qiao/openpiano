@@ -54,6 +54,8 @@ export function bindShortcuts({ player, chrome, library, closePopovers }: Shortc
       button('full').click()
     } else if (key === 'w') {
       button('frame').click()
+    } else if (key === 'r') {
+      player.toggleRoll()
     } else if (key === 'h') {
       button('hands').click()
     } else if (key === 'l') {

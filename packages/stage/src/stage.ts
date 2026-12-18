@@ -34,6 +34,7 @@ import type { Plates } from './assets'
 import { pianoVertex, pianoId, pianoFragment } from './materials'
 import { makeFigure } from './figure'
 import { createLens } from './lens'
+import { createRoll } from './roll'
 import type { Optics } from './lens'
 import rigs from './data/lights.json'
 
@@ -90,6 +91,7 @@ export interface Stage {
   frame(t: number, view: View, shutter?: number): void
   /** Show or hide the performer. The keys and the action move in the two cases. */
   showHands(visible: boolean): void
+  showRoll(visible: boolean): void
   size(w: number, h: number): void
   /** Resolves once all camera angles have loaded (triggers full preload when accessed). */
   readonly ready: Promise<void>
@@ -197,6 +199,9 @@ export async function createStage(
   let action: Action
   let player: Performer
   let director: Director
+  let roll: ReturnType<typeof createRoll> | undefined
+  let rollVisible = false
+  let tracks: ReturnType<typeof prepare>['keysDown']
   let disposed = false
   const pendingAngles = new Map<Angle, Promise<void>>()
   let prefetchStarted = false
@@ -458,6 +463,7 @@ export async function createStage(
         blend = undefined
       }
       const { events, keysDown } = prepare(notes)
+      tracks = keysDown
       director = new Director(events)
       // The hands move from the old keys to the new keys, and not through the lap.
       player = new Performer(events, live)
@@ -471,6 +477,9 @@ export async function createStage(
       u.uFrameHeight.value = h
       lens.size(w, h)
     },
+    showRoll(visible) {
+      rollVisible = visible
+    },
     showHands(visible) {
       hands = visible
       u.uHands.value = visible
@@ -481,6 +490,12 @@ export async function createStage(
       if (!plates.has(cut.angle)) void ensureAngle(cut.angle).catch(() => {})
       const angle = plates.has(cut.angle) ? cut.angle : 'treble'
       if (angle !== actual) setup(angle)
+      if (rollVisible && view === 'intimate' && angle === view) {
+        roll ??= createRoll(camera, mobile)
+        lens.setRoll(roll.draw(tracks, t))
+      } else {
+        lens.setRoll(null)
+      }
       focus = focusAt(t)
       scale = cut.scale
       frameTime = t
@@ -505,6 +520,7 @@ export async function createStage(
           obj.geometry.dispose()
         }
       })
+      roll?.dispose()
       lens.dispose()
       noise.dispose()
       restMat.dispose()

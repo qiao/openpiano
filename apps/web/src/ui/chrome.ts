@@ -25,6 +25,7 @@ export interface Chrome {
   setSpeed(speed: number): void
   setVolume(level: number): void
   setHands(shown: boolean): void
+  setRoll(shown: boolean): void
   setFullscreen(enabled: boolean): void
   setCinemaFrame(wide: boolean): void
   showPieceName(title: string, composer?: string): void
@@ -269,6 +270,10 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
       player.classList.toggle('muted', !level)
       button('mute').setAttribute('aria-label', level ? 'Mute' : 'Unmute')
       button('mute').title = level ? 'Mute (M)' : 'Unmute (M)'
+    },
+    setRoll(shown: boolean) {
+      player.classList.toggle('roll-visible', shown)
+      button('roll').setAttribute('aria-pressed', String(shown))
     },
     setHands(shown: boolean) {
       button('hands').title = (shown ? 'Hide the hands' : 'Show the hands') + ' (H)'

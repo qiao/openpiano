@@ -85,10 +85,13 @@ Open the local URL Vite prints. OpenPiano loads a familiar piece (such as _Für 
 | `L`              | Open the 332-piece library search                                                           |
 | `C`              | Cycle cameras (`Auto`, `Treble`, `Bass`, `Key level`, `Action`, `Overhead`, `First person`) |
 | `H`              | Show or hide the hands (keys and hammers keep moving)                                       |
+| `R`              | Toggle the piano roll in the Overhead view                                                  |
 | `W`              | Toggle 16:9 full height and 21:9 cinema frame                                               |
 | `N` / `P`        | Next piece, or restart / previous piece                                                     |
 | `M`              | Mute or restore volume                                                                      |
 | `F`              | Toggle full screen                                                                          |
+
+Click the piano icon beside the camera menu or press **R** to preview the next 3.2 seconds of music above the keys. Blue bars follow the left hand and gold bars follow the right. Each bar reaches its key at the strike and ends at finger release. Press **R** again for a clear overhead view, or choose another camera to leave the roll.
 
 During playback, the controls fade out once the pointer rests, leaving only the subtle OpenPiano watermark. Move the pointer or press any key to bring the bar back.
 

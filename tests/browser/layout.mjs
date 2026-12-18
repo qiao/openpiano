@@ -33,6 +33,7 @@ export async function layouts(page) {
         '#score',
         '#speed',
         '#camera',
+        '#roll',
         '#hands',
         '#mute',
         '#frame',
