@@ -55,6 +55,46 @@ async function drop(page, bytes, name) {
   assert.ok(await page.isHidden('#drop'))
 }
 
+/** The overhead camera shows every key, including those under the hands. */
+async function checkLive(page) {
+  const seek = await page.inputValue('#seek')
+  const title = await page.textContent('#title')
+  const notes = () => page.textContent('#liveNotes')
+  await page.click('#live')
+  await page.waitForSelector('#busy', { state: 'hidden' })
+  assert.equal(await page.locator('#keyGuide kbd').count(), 19)
+  const idle = await notes()
+  await page.keyboard.down('l')
+  await page.keyboard.down('w')
+  await page.keyboard.down('w')
+  assert.equal(await notes(), 'B3 · D4')
+  assert.ok(await page.isHidden('#library'))
+  assert.equal(await page.getAttribute('#frame', 'aria-pressed'), 'false')
+  await page.keyboard.up('w')
+  assert.equal(await notes(), 'B3')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.keyboard.up('l')
+  assert.equal(await notes(), idle)
+
+  // White key, black key and wooden action at 1280 × 720.
+  for (const [x, y, pitch] of [
+    [586, 488, 'C4'],
+    [620, 410, 'Eb4'],
+    [400, 300, idle],
+  ]) {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    assert.equal(await notes(), pitch)
+    await page.mouse.move(640, 200)
+    await page.mouse.up()
+    assert.equal(await notes(), idle)
+  }
+  await page.keyboard.press('Escape')
+  assert.ok(await page.isHidden('#keyGuide'))
+  assert.equal(await page.inputValue('#seek'), seek)
+  assert.equal(await page.textContent('#title'), title)
+}
+
 async function check(page, origin) {
   const issues = []
   page.on('pageerror', (e) => issues.push(e.message))
@@ -211,6 +251,7 @@ async function check(page, origin) {
   await page.click('#play')
   await page.keyboard.press('ArrowRight')
   assert.ok(Number(await page.inputValue('#seek')) >= 5)
+  await checkLive(page)
   await page.click('#previous')
   assert.equal(await page.inputValue('#seek'), '0')
   assert.equal(await page.textContent('#title'), 'After Rain')

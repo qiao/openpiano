@@ -1,4 +1,4 @@
-import { piecePath } from '@openpiano/score'
+import { formatPitch, piecePath } from '@openpiano/score'
 import type { MidiScore, Piece } from '@openpiano/score'
 import type { View } from '@openpiano/motion'
 import { labels } from '@openpiano/motion'
@@ -25,6 +25,7 @@ export interface Chrome {
   setSpeed(speed: number): void
   setVolume(level: number): void
   setHands(shown: boolean): void
+  setLive(pitches?: number[]): void
   setFullscreen(enabled: boolean): void
   setCinemaFrame(wide: boolean): void
   showPieceName(title: string, composer?: string): void
@@ -65,6 +66,7 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
   function syncDisabledControls() {
     const manualOff = agentMode
     button('open').disabled = manualOff
+    button('live').disabled = manualOff || loadingState || !hasScoreState
     button('about').disabled = manualOff
     button('export').disabled = manualOff || loadingState || !hasScoreState
     button('previous').disabled = manualOff
@@ -273,6 +275,26 @@ export function createChrome(onResize: () => void, onCloseManualPanels?: () => v
     setHands(shown: boolean) {
       button('hands').title = (shown ? 'Hide the hands' : 'Show the hands') + ' (H)'
       button('hands').setAttribute('aria-pressed', String(shown))
+    },
+    setLive(pitches) {
+      const live = !!pitches
+      player.classList.toggle('live', live)
+      const toggle = button('live')
+      toggle.title = live ? 'Back to player (Esc)' : 'Play live with the piano or keyboard'
+      const label = live ? 'Back to player' : 'Live keys'
+      toggle.setAttribute('aria-label', label)
+      toggle.querySelector('span')!.textContent = label
+      el('keyGuide').hidden = !live
+      el('liveNotes').hidden = !live
+      el('liveNotes').textContent = pitches?.length
+        ? pitches
+            .toSorted((a, b) => a - b)
+            .map(formatPitch)
+            .join(' · ')
+        : 'Click the piano or press a letter'
+      for (const key of el('keyGuide').querySelectorAll('kbd')) {
+        key.classList.toggle('down', !!pitches?.includes(Number(key.dataset.pitch)))
+      }
     },
     setFullscreen,
     setCinemaFrame,

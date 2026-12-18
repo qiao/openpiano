@@ -390,6 +390,85 @@ a.pill:hover {
   background: #fff0d614;
   color: var(--amber);
 }
+#live {
+  color: var(--amber);
+  border-color: #e5c39399;
+  background: #08070666;
+}
+.live #scene,
+#keyGuide {
+  touch-action: none;
+  user-select: none;
+}
+.live .controls {
+  pointer-events: none;
+}
+.live .tools,
+#keyGuide kbd {
+  pointer-events: auto;
+}
+#liveNotes {
+  color: var(--paper);
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+@container bar (max-width: 990px) {
+  #liveNotes {
+    display: none;
+  }
+}
+.live .timeline,
+#player.live .deck,
+.live .speed-select,
+.live #open,
+.live #export {
+  display: none;
+}
+#keyGuide {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+}
+#keyGuide > div {
+  display: flex;
+  gap: 4px;
+}
+#keyGuide kbd {
+  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: clamp(24px, 3.2vw, 44px);
+  padding: 5px 0;
+  font:
+    600 14px/1 'DM Sans',
+    sans-serif;
+  background: #100d0ae6;
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+}
+#keyGuide small {
+  color: var(--amber);
+  font:
+    450 10px/1 'DM Sans',
+    sans-serif;
+}
+#keyGuide kbd.down {
+  background: var(--amber);
+  color: #20150a;
+  text-shadow: none;
+  transform: translateY(2px);
+}
+#keyGuide kbd.down small {
+  color: inherit;
+}
+@media (max-width: 760px) {
+  .live .controls {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
 /* Two-tier cinema player bar: full-width timeline above, grouped controls below. */
 .transport {
   bottom: 0;

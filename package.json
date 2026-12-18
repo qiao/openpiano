@@ -45,6 +45,7 @@
     "@types/node": "catalog:",
     "playwright": "catalog:",
     "prettier": "catalog:",
+    "three": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

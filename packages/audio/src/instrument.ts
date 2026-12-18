@@ -114,6 +114,21 @@ export class Instrument {
       this.liveSources.add(source)
       source.onended = () => this.liveSources?.delete(source)
     }
+    return { source, envelope }
+  }
+
+  /** Strike immediately. Damp this voice independently, even on a very short tap. */
+  press(sound: Sound) {
+    const now = this.context.currentTime
+    const voice = this.schedule(sound, now, 1, now)
+    if (!voice) throw new Error('The piano samples are not ready.')
+    return () => {
+      const release = Math.max(now + 0.045, this.context.currentTime)
+      const end = release + sound.decay
+      voice.envelope.gain.setValueAtTime(sound.level, release)
+      voice.envelope.gain.exponentialRampToValueAtTime(sound.level * 0.001, end)
+      voice.source.stop(end)
+    }
   }
 
   fadeIn(time: number) {

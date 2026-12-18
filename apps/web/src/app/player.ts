@@ -1,5 +1,6 @@
 import type { LoadReport, PlayerPort } from '@openpiano/agent'
 import { Piano } from '@openpiano/audio'
+import { planFingering } from '@openpiano/fingering'
 import type { View } from '@openpiano/motion'
 import { pieceUrl } from '@openpiano/score'
 import type { MidiScore, Piece, PlayedNote } from '@openpiano/score'
@@ -21,6 +22,7 @@ export interface PlayerDeps {
 
 /** The time that the hands take to move from the old score to the new score, in milliseconds. */
 const SCORE_TRANSITION = 850
+const LIVE_HOLD = 0.3
 
 /** Coordinates audio playback, 3D stage rendering, worker score loading, and agent control. */
 export class PlayerController {
@@ -37,6 +39,10 @@ export class PlayerController {
 
   private stageInstance: Stage | undefined
   private scoreData: MidiScore | undefined
+  private scoreNotes: PlayedNote[] = []
+  private held = new Map<string | number, { pitch: number; damp: () => void }>()
+  private liveSince = 0
+  private keysReady = false
   private currentPiece: Piece | undefined
   private scoreLabel = ''
   private scoreComposer = ''
@@ -133,6 +139,81 @@ export class PlayerController {
     return this.handsVisible
   }
 
+  get live() {
+    return this.liveSince !== 0
+  }
+
+  async enterLive() {
+    if (this.isRendering || this.isLoading || !this.stageInstance || this.live) return
+    this.stop()
+    this.stageInstance.setNotes([], 180)
+    this.updateChord()
+    const started = this.liveSince
+    this.chrome.setStatus('Loading live keys')
+    try {
+      await this.piano.prepareKeys()
+      if (started !== this.liveSince) return
+      this.keysReady = true
+      this.chrome.setStatus()
+    } catch (error) {
+      if (started !== this.liveSince) return
+      this.leaveLive()
+      this.chrome.notify(error instanceof Error ? error.message : 'Could not load live keys.')
+    }
+  }
+
+  leaveLive() {
+    if (!this.live) return
+    this.piano.closeKeys()
+    this.keysReady = false
+    this.held.clear()
+    this.liveSince = 0
+    this.chrome.setStatus()
+    this.chrome.setLive()
+    this.stageInstance!.setNotes(this.scoreNotes)
+    this.draw()
+  }
+
+  /** Letter names and pointer IDs can hold the same pitch independently. */
+  press(input: string | number, pitch: number) {
+    if (!this.keysReady || this.held.has(input)) return
+    this.held.set(input, { pitch, damp: this.piano.pressKey(pitch) })
+    this.updateChord()
+  }
+
+  release(input?: string | number) {
+    if (!this.held.size || (input !== undefined && !this.held.has(input))) return
+    for (const [key, voice] of this.held) {
+      if (input !== undefined && key !== input) continue
+      voice.damp()
+      this.held.delete(key)
+    }
+    this.updateChord()
+  }
+
+  private updateChord() {
+    const pitches = [...new Set(Array.from(this.held.values(), (voice) => voice.pitch))]
+    this.chrome.setLive(pitches)
+    // Let even a quick mouse click reach contact before lifting the fingers.
+    this.liveSince = pitches.length
+      ? performance.now()
+      : Math.max(performance.now(), this.liveSince + 90)
+    if (pitches.length) {
+      // Only plan the current chord. Keep the piece and its playback position intact.
+      const notes = pitches.map((pitch) => ({
+        pitch,
+        id: pitch,
+        time: 0,
+        duration: LIVE_HOLD,
+        velocity: 0.68,
+        track: 0,
+        channel: 0,
+      }))
+      this.stageInstance!.setNotes(planFingering(notes), 75)
+    }
+    this.animateTransition()
+  }
+
   setRendering(active: boolean) {
     this.isRendering = active
     if (!active) this.resize()
@@ -173,6 +254,15 @@ export class PlayerController {
 
   draw(t = this.piano.time) {
     if (!this.stageInstance || !this.scoreData || this.isRendering) return
+    if (this.live) {
+      const elapsed = (performance.now() - this.liveSince) / 1000
+      // Freeze at contact while held, then let the fingers and dampers lift.
+      const time = this.held.size
+        ? Math.min(elapsed, 0.14)
+        : LIVE_HOLD + Math.min(Math.max(0, elapsed), 0.22)
+      this.stageInstance.frame(time, this.currentView === 'auto' ? 'pov' : this.currentView)
+      return
+    }
     this.stageInstance.frame(t - this.runIn(t), this.currentView)
     this.timeline.setTime(t)
   }
@@ -222,6 +312,7 @@ export class PlayerController {
 
   async toggle() {
     if (this.isRendering || this.isLoading || !this.scoreData || !this.stageInstance) return
+    this.leaveLive()
     if (this.isPlaying) {
       this.stop()
       this.chrome.setStatus()
@@ -247,6 +338,7 @@ export class PlayerController {
 
   seek(seconds: number, smooth = false) {
     if (!this.scoreData || this.isRendering || this.isLoading) return
+    this.leaveLive()
     if (smooth && Math.abs(seconds - this.piano.time) > 0.25) {
       this.stageInstance?.transition(800)
     } else {
@@ -286,6 +378,7 @@ export class PlayerController {
     }
     const replaced: LoadReport = { error: 'A newer score replaced this score.', warnings: [] }
     const seq = ++this.loadToken
+    this.leaveLive()
     const piece = source instanceof File ? undefined : source
     this.autoStarting = start
     this.chrome.clearNotice()
@@ -314,7 +407,8 @@ export class PlayerController {
       if (piece) this.scoreData.title = piece.title
       this.currentPiece = piece
       this.onPieceChange(piece)
-      stage.setNotes(result.notes, smooth ? SCORE_TRANSITION : 0)
+      this.scoreNotes = result.notes
+      stage.setNotes(this.scoreNotes, smooth ? SCORE_TRANSITION : 0)
       this.piano.load(this.scoreData, start)
       this.timeline.load(this.scoreData)
 
@@ -523,9 +617,12 @@ export class PlayerController {
   private animateTransition() {
     cancelAnimationFrame(this.transitionFrame)
     const step = () => {
-      if (this.isPlaying || this.isRendering || !this.stageInstance?.transitioning) return
+      if (this.isPlaying || this.isRendering || !this.stageInstance) return
       this.draw(this.piano.time)
-      if (this.stageInstance.transitioning) {
+      if (
+        this.stageInstance.transitioning ||
+        (this.live && performance.now() - this.liveSince < 220)
+      ) {
         this.transitionFrame = requestAnimationFrame(step)
       }
     }

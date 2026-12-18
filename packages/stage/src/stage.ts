@@ -80,6 +80,8 @@ export interface StageOptions {
 }
 
 export interface Stage {
+  /** MIDI pitch under a pointer in client coordinates, ignoring the performer's hands. */
+  keyAt(clientX: number, clientY: number): number | undefined
   setNotes(notes: PlayedNote[], transitionMs?: number): void
   /** Smoothly blend live hand poses from the last rendered frame into the new score/time. */
   transition(durationMs?: number): void
@@ -424,6 +426,25 @@ export async function createStage(
   }
   let frameTime = 0
   return {
+    keyAt(clientX, clientY) {
+      if (!actual) return
+      // Reuse the camera's part-ID pass, including the perspective of the black keys.
+      // Undo the canvas's object-fit, 50% 56% object-position, and lens zoom.
+      const box = canvas.getBoundingClientRect()
+      const fit = getComputedStyle(canvas).objectFit === 'contain' ? Math.min : Math.max
+      const ratio = fit(box.width / canvas.width, box.height / canvas.height)
+      const w = canvas.width * ratio
+      const h = canvas.height * ratio
+      const x = (clientX - box.left - (box.width - w) * 0.5) / w
+      const y = (clientY - box.top - (box.height - h) * 0.56) / h
+      if (x < 0 || x >= 1 || y < 0 || y >= 1) return
+      const pixel = new Uint8Array(4)
+      const col = Math.floor(((x - 0.5) / scale + 0.5) * rest.width)
+      const row = Math.floor(((y - 0.5) / scale + 0.5) * rest.height)
+      renderer.readRenderTargetPixels(rest, col, rest.height - 1 - row, 1, 1, pixel)
+      // pack.py tags only the key caps as group 4. The red channel is their 0-based index.
+      if (pixel[1] === 4) return 21 + pixel[0]
+    },
     get ready() {
       allReady ??= Promise.all(shots.map((angle) => ensureAngle(angle))).then(() => {})
       return allReady
