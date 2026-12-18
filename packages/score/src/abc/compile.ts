@@ -380,6 +380,8 @@ export function parseAbc(text: string): AbcScore {
     let graces: Written[] = []
     let last: { tones: Draft[]; length: number } | undefined
     let tied = new Map<number, Draft>()
+    // The pitch of each tied note by its written name. The bar line does not end its accidental.
+    let carried = new Map<string, number>()
     const marked = new Map<string, number>()
     const checked = new Set<number>()
     const done = new Set<number>()
@@ -439,6 +441,7 @@ export function parseAbc(text: string): AbcScore {
             done.add(i)
             second = true
             exempt = true
+            carried.clear()
             i = from - 1
             continue
           }
@@ -477,6 +480,7 @@ export function parseAbc(text: string): AbcScore {
         cursor += item.bars ? item.bars * (bar || 1) : scaled(item.length)
         advance()
         tied.clear()
+        carried.clear()
         last = undefined
         graces = []
       } else {
@@ -495,9 +499,11 @@ export function parseAbc(text: string): AbcScore {
         const lead = grace * graces.length
         graces = []
         const held = new Map<number, Draft>()
+        const names = new Map<string, number>()
         const tones: Draft[] = []
         for (const w of item.notes) {
-          const p = pitch(w)
+          const name = w.letter + w.octave
+          const p = (w.accidental == null ? carried.get(name) : undefined) ?? pitch(w)
           const own = scaled(w.length * item.scale)
           let tone = tied.get(p)
           if (tone) tone.length = cursor + own - tone.at
@@ -512,9 +518,13 @@ export function parseAbc(text: string): AbcScore {
             drafts.push(tone)
           }
           tones.push(tone)
-          if (w.tie || item.tie) held.set(p, tone)
+          if (w.tie || item.tie) {
+            held.set(p, tone)
+            names.set(name, p)
+          }
         }
         tied = held
+        carried = names
         last = { tones, length }
         cursor += length
         advance()

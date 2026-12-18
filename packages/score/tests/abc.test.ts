@@ -88,6 +88,33 @@ test('A tie joins two notes into one', () => {
   )
 })
 
+test('A tie carries an accidental across the bar line', () => {
+  const notes = (body: string, head?: string) =>
+    read(body, head).tones.map((t) => [t.pitch, t.time, t.duration])
+  assert.deepEqual(notes('^F4- | F2 F2'), [
+    [66, 0, 1.5],
+    [65, 1.5, 0.5],
+  ])
+  assert.deepEqual(notes('_B4- | B4- | B4 | B4'), [
+    [70, 0, 3],
+    [71, 3, 1],
+  ])
+  assert.deepEqual(notes('=F4- | F2 F2', 'M:4/4\nL:1/4\nQ:1/4=240\nK:G'), [
+    [65, 0, 1.5],
+    [66, 1.5, 0.5],
+  ])
+  assert.deepEqual(notes('[D^F]4- | [DF]4'), [
+    [62, 0, 2],
+    [66, 0, 2],
+  ])
+  // Only the tied note keeps the accidental. A rest or a new accidental ends the tie.
+  assert.deepEqual(pitches('^F4- | f4'), [66, 77])
+  assert.deepEqual(pitches('^F4- | =F4'), [66, 65])
+  assert.deepEqual(pitches('^F4- | z2 F2'), [66, 65])
+  // Going back to the start of a repeat, the first note is read from the key again.
+  assert.deepEqual(pitches('|: F4 | ^F4- :| F4'), [65, 66, 65, 66])
+})
+
 test('A triplet puts three notes in the time of two', () => {
   const { tones } = read('(3CDE F', 'M:4/4\nL:1/8\nQ:1/4=60\nK:C')
   near(tones[1].time, 1 / 3)
