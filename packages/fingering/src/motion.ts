@@ -80,8 +80,13 @@ function melody(a: Touch, b: Touch): number {
     return Math.min(lift, cost) + ((thumb.dark ? 3.1 : 0) + pivotCost + jump) * linked + outsidePass
   }
 
-  // Non-thumb crossing (e.g., 3 over 4) is strongly discouraged by modern scale pedagogy.
-  return lift + agilityCost + ((b.finger - a.finger) * delta < 0 ? 2.4 * linked : 0)
+  // Non-thumb crossing breaks natural hand anatomy; strongly prefer position shifts or thumb passes.
+  // Also discourage rapid wide 4-5 splits (> 2.15 WK) when stronger fingers or a shift can take the note.
+  const crossed = (b.finger - a.finger) * delta < 0
+  const crossCost = crossed ? (a.finger === 5 || b.finger === 5 ? 12.0 : 6.5) + 3.5 * linked : 0
+  const pair45 = (a.finger === 4 && b.finger === 5) || (a.finger === 5 && b.finger === 4)
+  const overStretch = pair45 ? 5.2 * Math.max(0, distance - 2.15) * linked : 0
+  return lift + agilityCost + crossCost + overStretch
 }
 
 function nearest(key: Touch, keys: Touch[]): Touch {
@@ -92,12 +97,48 @@ function nearest(key: Touch, keys: Touch[]): Touch {
   return best
 }
 
+function chordCrossPenalty(a: Pose, b: Pose): number {
+  let pen = 0
+  for (const ka of a.keys) {
+    if (ka.finger === 1) continue
+    for (const kb of b.keys) {
+      if (kb.finger === 1 || ka.finger === kb.finger) continue
+      // Only penalize non-thumb finger crossings across chords when keys still overlap or connect tightly legato.
+      if (kb.note.time - ka.end >= 0.045) continue
+      const delta = kb.at - ka.at
+      if ((kb.finger - ka.finger) * delta < -0.05) {
+        const linked = connection(ka, kb)
+        if (linked > 0.2) {
+          pen += (ka.finger === 5 || kb.finger === 5 ? 12.0 : 6.0) * linked
+        }
+      }
+    }
+  }
+  return pen
+}
+
 function chordMotion(a: Pose, b: Pose): number {
-  // Use the nearest chord tone to connect a single note in either direction.
-  if (a.keys.length === 1) return melody(a.keys[0], nearest(a.keys[0], b.keys))
+  const crossPen = chordCrossPenalty(a, b)
+  // Use the nearest chord tone to connect a single note in either direction,
+  // while still blocking rapid same-finger teleports across wide intervals.
+  if (a.keys.length === 1) {
+    const source = a.keys[0]
+    const to = nearest(source, b.keys)
+    const same = b.keys.find((key) => key.finger === source.finger)
+    const reuse =
+      same && same !== to && b.time - a.time < 0.16 && Math.abs(same.at - source.at) >= 1.5
+        ? melody(source, same)
+        : 0
+    return Math.max(melody(source, to), reuse) + crossPen
+  }
   if (b.keys.length === 1) {
     const target = b.keys[0]
     const from = nearest(target, a.keys)
+    const same = a.keys.find((key) => key.finger === target.finger)
+    const reuse =
+      same && same !== from && b.time - a.time < 0.16 && Math.abs(same.at - target.at) >= 1.5
+        ? melody(same, target)
+        : 0
     // Leave the thumb free for the next white key when the notes connect.
     const thumb =
       target.finger === 1 && !target.dark && a.keys.find((key) => key.finger === 1 && key.dark)
@@ -105,7 +146,7 @@ function chordMotion(a: Pose, b: Pose): number {
       thumb && thumb !== from
         ? 2.3 * connection(thumb, target) * Math.min(1, Math.abs(thumb.at - target.at) / 3)
         : 0
-    return melody(from, target) + travel
+    return Math.max(melody(from, target), reuse) + travel + crossPen
   }
   // Balliauw Rule 15: prefer keeping the same fingers on an exact repeated chord.
   let score = 0
@@ -117,7 +158,7 @@ function chordMotion(a: Pose, b: Pose): number {
       score += 0.34
     }
   }
-  return score / b.keys.length
+  return score / b.keys.length + crossPen
 }
 
 function sequence(a: Touch, b: Touch, c: Touch): number {

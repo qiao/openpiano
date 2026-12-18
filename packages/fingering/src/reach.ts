@@ -233,7 +233,10 @@ export function strain(
     const effort = delta < 0 ? 0.85 : f === 3 && g === 4 ? 2.65 : 1.45
     cost = effort * delta * delta
   }
-  // Parncutt Rule 1 (Stretch): extra penalty beyond MaxComf.
+  // Parncutt Rule 1 (Stretch): extra penalty beyond MaxComf, plus mild soft stretch cost on wide 4-5 splits (> 2.15 WK).
+  if (f === 4 && g === 5 && distance > 2.15) {
+    cost += 2.2 * (distance - 2.15)
+  }
   if (distance > lim.maxComf) {
     cost += 1.6 * (distance - lim.maxComf)
   }
