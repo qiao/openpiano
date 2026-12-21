@@ -1,5 +1,5 @@
 import type { Angle } from './views'
-import { after, ease, limit, mix, smoother, type Strike } from './action'
+import { ease, limit, type Strike } from './action'
 
 export type View = 'auto' | Angle
 export const labels: Record<View, string> = {
@@ -100,43 +100,11 @@ function compose(shots: Shot[], low: number, high: number, attacks: number, fina
   return selected
 }
 
-/** The keys under the chord of one hand that starts with `list[i]`, walking by `step`. */
-function chordAt(list: Strike[], i: number, step: 1 | -1) {
-  const note = list[i]
-  if (!note) return undefined
-  let low = note.x,
-    high = note.x
-  for (let k = i + step; list[k] && Math.abs(list[k].time - note.time) < 0.035; k += step) {
-    low = Math.min(low, list[k].x)
-    high = Math.max(high, list[k].x)
-  }
-  return { note, low, high }
-}
-
-/**
- * The keys that one hand is over at `t`. Between two attacks the wrist glides from one chord
- * to the next without overshoot (see `Part.phrase`), and it leaves for the lap only in a rest
- * of about 3.6 s or more. A hand that is silent through a shot is still in the picture.
- */
-function handAt(list: Strike[], t: number): [number, number] | undefined {
-  const i = after(list, t)
-  const prev = chordAt(list, i - 1, -1)
-  const next = chordAt(list, i, 1)
-  if (prev && next && next.note.down - prev.note.leave < 5) {
-    const u = smoother((t - prev.note.time) / (next.note.time - prev.note.time))
-    return [mix(prev.low, next.low, u), mix(prev.high, next.high, u)]
-  }
-  if (prev && t - prev.note.leave < 1.7) return [prev.low, prev.high]
-  if (next && next.note.down - t < 1.2) return [next.low, next.high]
-  return undefined
-}
-
 export class Director {
   private readonly shots: Shot[] = []
 
   constructor(notes: Strike[]) {
     const times = boundaries(notes)
-    const hands = (['left', 'right'] as const).map((hand) => notes.filter((n) => n.hand === hand))
     let cursor = 0
     let active: Strike[] = []
     for (let i = 1; i < times.length; ++i) {
@@ -152,16 +120,6 @@ export class Director {
       for (const note of active) {
         low = Math.min(low, note.x)
         high = Math.max(high, note.x)
-      }
-      // Each hand moves only between its attacks. Where it is at the cut and at the end of the
-      // shot bounds where it goes in between, also on its way to a leap after the shot.
-      for (const list of hands) {
-        for (const at of [start, end]) {
-          const span = handAt(list, at)
-          if (!span) continue
-          low = Math.min(low, span[0])
-          high = Math.max(high, span[1])
-        }
       }
       const density = active.length / (end - start)
       const angle = compose(this.shots, low, high, density, i === times.length - 1 && i > 1)

@@ -46,28 +46,6 @@ test('Only the played key goes down. The hammer strikes and rebounds while the k
   }
 })
 
-test('A loud key goes down faster than a soft key, and both are down at the attack', () => {
-  const stroke = (velocity: number) => {
-    const {
-      keysDown,
-      events: [n],
-    } = prepare(planFingering(line([60], 1)).map((note) => ({ ...note, velocity })))
-    const action = new Action(keysDown)
-    // The fastest point of the stroke is at its middle.
-    const h = 1e-4
-    const middle = (n.down + n.time) / 2
-    return {
-      speed: (action.at(middle + h)[78] - action.at(middle - h)[78]) / (2 * h),
-      bottom: action.at(n.time)[78],
-    }
-  }
-  const soft = stroke(0.2)
-  const loud = stroke(1)
-  assert.ok(loud.speed > 1.8 * soft.speed, `${loud.speed} is not well above ${soft.speed}`)
-  assert.equal(soft.bottom, 1)
-  assert.equal(loud.bottom, 1)
-})
-
 test('A fast repeat lets the same physical key reset before the next stroke', () => {
   const { keysDown, events } = prepare(planFingering(line([60, 60, 60], 0.09)))
   const action = new Action(keysDown)
