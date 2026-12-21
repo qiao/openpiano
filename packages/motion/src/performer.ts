@@ -274,8 +274,7 @@ type Guide = Pick<Wrist, 'position' | 'pitch' | 'yaw' | 'roll' | 'leap' | 'idle'
 // Account for both the time until contact and the time since release.
 // Handles both far-reach pulling and near-cramp backing off smoothly inside the filtered
 // wrist guide so live reach() only makes tiny micro-corrections at key contact.
-function steer(part: Part, t: number): Guide {
-  const wrist = part.phrase(t)
+function steer(part: Part, t: number, wrist: Wrist = part.phrase(t)): Guide {
   const origin = wrist.position
   const q = new Quaternion().setFromEuler(new Euler(wrist.pitch, wrist.yaw, wrist.roll, 'YXZ'))
   const anchors = []
@@ -320,25 +319,38 @@ function steer(part: Part, t: number): Guide {
 const STEEP = 1.15
 
 /**
+ * A short note: 1 below 150 ms, 0 above 400 ms. The hand often passes through such a note on
+ * its way to the next keys, thus `guard` leaves its pad alone.
+ */
+function passing(n: Strike) {
+  return 1 - ease((n.release - n.time - 0.15) / 0.25)
+}
+
+/**
  * Move the pads on the white keys to a natural depth below the knuckles.
  *
  * The first plan puts each pad near the front edge. When the wrist is deep in the keys, the
  * knuckle is then above the pad or behind it, and the finger stands upright. This occurs with
  * a thumb or a long finger on a black key, and in a wide chord. A pianist plays such a white
  * key further in, between the black keys.
+ *
+ * Returns the notes whose pad may end behind the knuckle at the attack, for `guard`.
  */
 function settle(part: Part) {
   const root = new Vector3()
+  const close: Strike[] = []
   for (const n of part.all) {
     if (n.dark || n.finger === 1) continue
     const i = n.finger - 1
     const d = digits[i]
     // The pad does not slide on a held key. Use the wrist at the attack and at the release.
     const knuckle = new Vector3()
+    let behind = 0
     for (const t of [n.time, n.release]) {
       const wrist = steer(part, t)
       root.copy(d.joints[0]).applyQuaternion(rotation(wrist)).add(wrist.position)
       knuckle.addScaledVector(root, 0.5)
+      if (t === n.time) behind = -root.z
     }
     // A finger that stretches to the side has less length for the depth.
     const height = knuckle.y - d.radius
@@ -351,6 +363,36 @@ function settle(part: Part) {
     const sideways = Math.abs(n.x * part.side - knuckle.x)
     const deepest = mix(112, 48, ease((sideways - 14) / 18))
     part.place(n, limit(depth - knuckle.z, -n.touchZ, Math.max(-n.touchZ, deepest)))
+    // The pad is behind the knuckle at the attack, by the depths in front of the key.
+    if (behind > -n.touchZ) close.push(n)
+  }
+  return close
+}
+
+/**
+ * Move a pad on a white key that ends more than 20 mm behind its knuckle at the contact to
+ * 6 mm behind it. The finger then points down onto the key instead of back to the pianist.
+ * A short note keeps its pad: the hand passes through it. Only the pad and the key contact
+ * of such a note change, thus the hand moves differently only while the finger approaches,
+ * holds and leaves that key, and every pose in that time blends in and out as before.
+ */
+function guard(part: Part, notes: Strike[]) {
+  const root = new Vector3()
+  for (const n of notes) {
+    const d = digits[n.finger - 1]
+    const contact = steer(part, Math.min(n.time + 0.02, (n.time + n.release) / 2))
+    root.copy(d.joints[0]).applyQuaternion(rotation(contact)).add(contact.position)
+    if (-root.z - 20 <= -n.touchZ) continue
+    // Leave a pad alone when a finger 0.7 of its length long would only reach the pressed key
+    // more than 8 mm in front of the knuckle: under the knuckle, the finger would fold, and a
+    // folded finger makes `reach` push the wrist back at the contact.
+    const h = root.y - d.radius - surface(false, n.touchZ, 1)
+    const dx = n.x * part.side - root.x
+    const fold = Math.sqrt(Math.max(0, (0.7 * d.reach) ** 2 - h * h - dx * dx))
+    if (fold > 8) continue
+    const target = Math.min(112, -root.z - 6)
+    const depth = mix(-n.touchZ, target, 1 - passing(n))
+    if (depth > -n.touchZ + 1) part.place(n, depth)
   }
 }
 
@@ -1229,8 +1271,9 @@ export class Performer {
   constructor(notes: Strike[], onKeys = false) {
     this.parts = [new Part(notes, 'left', onKeys), new Part(notes, 'right', onKeys)]
     for (const part of this.parts) {
-      settle(part)
-      part.calibrate((t) => steer(part, t).position)
+      const close = settle(part)
+      part.calibrate((t, wrist) => steer(part, t, wrist).position)
+      guard(part, close)
     }
     this.paths = this.parts.map((p) => new Path(p))
     this.gesture = new Gesture((t) => {

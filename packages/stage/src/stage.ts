@@ -479,7 +479,16 @@ export async function createStage(
     frame(t, view, shutter = 0) {
       const cut = director.at(t, view)
       if (!plates.has(cut.angle)) void ensureAngle(cut.angle).catch(() => {})
-      const angle = plates.has(cut.angle) ? cut.angle : 'treble'
+      // Load the next shot before its cut, so that the film does not hold a camera that
+      // the director rejected for this passage.
+      const soon = director.at(t + 2.5, view).angle
+      if (!plates.has(soon)) void ensureAngle(soon).catch(() => {})
+      // While a plate loads, the overhead view keeps both hands in the frame.
+      const angle = plates.has(cut.angle)
+        ? cut.angle
+        : plates.has('intimate')
+          ? 'intimate'
+          : 'treble'
       if (angle !== actual) setup(angle)
       focus = focusAt(t)
       scale = cut.scale

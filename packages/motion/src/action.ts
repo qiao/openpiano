@@ -373,10 +373,12 @@ export class Part {
    * Align each cluster's target pose with the actual steered IK landing pose so the wrist
    * glides directly from one real playing posture to the next without release/arrival lurches.
    */
-  calibrate(sample: (t: number) => Vector3) {
+  calibrate(sample: (t: number, wrist: ReturnType<Part['phrase']>) => Vector3) {
     const targets = this.clusters.map((c) => {
-      const base = this.phrase(c.time).position
-      const landed = sample(c.time)
+      // `sample` steers this wrist in place. Keep the planned position before it does.
+      const wrist = this.phrase(c.time)
+      const base = wrist.position.clone()
+      const landed = sample(c.time, wrist)
       return {
         x: landed.x,
         z: landed.z,
